@@ -1,0 +1,20 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local runtime / backup files
+*.log
+graph_backup.json
+
+# Vercel local config
+.vercel/
+
+# Private local assignment screenshots (tidak di-push ke repo publik)
+Instruksi.png
+Soal.jpeg

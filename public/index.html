@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PyGraphDB Studio — Mini Graph Database & Simulasi Algoritma</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234f46e5' stroke-width='2.2'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='18' cy='7' r='3'/%3E%3Ccircle cx='11' cy='18' r='3'/%3E%3Cline x1='8.6' y1='7.2' x2='15.2' y2='6.8'/%3E%3Cline x1='7.2' y1='8.7' x2='9.9' y2='15.3'/%3E%3Cline x1='16.4' y1='9.6' x2='12.6' y2='15.4'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="6" cy="6" r="3" />
+            <circle cx="18" cy="7" r="3" />
+            <circle cx="11" cy="18" r="3" />
+            <line x1="8.6" y1="7.2" x2="15.2" y2="6.8" />
+            <line x1="7.2" y1="8.7" x2="9.9" y2="15.3" />
+            <line x1="16.4" y1="9.6" x2="12.6" y2="15.4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">PyGraphDB Studio</h1>
+          <p class="brand-sub">Mini Graph Database &amp; Simulasi Algoritma Python</p>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="preset-switcher" id="presetSwitcher" role="group" aria-label="Pilih Dataset">
+          <button class="preset-btn active" data-preset="kota_transportasi">Rute Kota &amp; Kampus</button>
+          <button class="preset-btn" data-preset="jejaring_sosial">Jejaring Mahasiswa</button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="stat-pill" id="graphStats">0 Node · 0 Edge</div>
+        <button class="icon-btn" id="btnToggleRelations" title="Tampilkan/Sembunyikan Nama Relasi pada Sisi">
+          <span>Label Relasi</span>
+        </button>
+        <button class="icon-btn" id="btnExportJson" title="Unduh Graph sebagai JSON">
+          <span>Export JSON</span>
+        </button>
+        <button class="icon-btn" id="btnResetPreset" title="Reset dataset ke kondisi awal">
+          <span>Reset</span>
+        </button>
+        <button class="icon-btn" id="btnTheme" title="Ubah Tema Terang/Gelap" aria-label="Ubah Tema">
+          <span id="themeLabel">Mode Gelap</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="workspace">
+      <!-- Left/Center Interactive Graph Stage -->
+      <section class="canvas-stage" aria-label="Kanvas Visualisasi Graf">
+        <div class="canvas-header-bar">
+          <div class="toolbar-group">
+            <button class="tool-btn" id="btnZoomIn" title="Perbesar">+</button>
+            <button class="tool-btn" id="btnZoomOut" title="Perkecil">−</button>
+            <button class="tool-btn" id="btnFitView" title="Sesuaikan Tampilan">Fit</button>
+          </div>
+          <div class="legend-bar" aria-label="Legenda Status Simpul">
+            <span class="legend-item"><i class="dot dot-start"></i>Asal</span>
+            <span class="legend-item"><i class="dot dot-target"></i>Tujuan</span>
+            <span class="legend-item"><i class="dot dot-active"></i>Dicek</span>
+            <span class="legend-item"><i class="dot dot-frontier"></i>Antrean</span>
+            <span class="legend-item"><i class="dot dot-visited"></i>Dikunjungi</span>
+            <span class="legend-item"><i class="dot dot-path"></i>Hasil</span>
+          </div>
+          <div class="canvas-hint">Seret simpul · Klik inspeksi</div>
+        </div>
+
+        <div class="canvas-viewport">
+          <svg id="graphSvg" class="graph-svg" viewBox="0 0 920 550" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1.2" class="grid-dot" />
+              </pattern>
+              <marker id="arrow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" class="arrow-fill-default" />
+              </marker>
+              <marker id="arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" class="arrow-fill-active" />
+              </marker>
+              <marker id="arrow-path" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" class="arrow-fill-path" />
+              </marker>
+              <marker id="arrow-query" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" class="arrow-fill-query" />
+              </marker>
+            </defs>
+            <rect x="-2000" y="-2000" width="6000" height="6000" fill="url(#dotGrid)" id="canvasBg" />
+            <g id="viewportGroup">
+              <g id="edgesLayer"></g>
+              <g id="nodesLayer"></g>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Bottom Simulation Playback Controller -->
+        <div class="playback-dock" id="playbackDock">
+          <div class="step-banner">
+            <span class="step-badge" id="stepCounter">Siap</span>
+            <p class="step-message" id="stepMessage">
+              Pilih algoritma, simpul asal, dan tujuan di panel kanan lalu klik <strong>Jalankan Simulasi</strong>.
+            </p>
+          </div>
+          <div class="playback-controls" id="playbackControls">
+            <button class="pb-btn" id="btnStepReset" title="Kembali ke awal" disabled>|◀</button>
+            <button class="pb-btn" id="btnStepPrev" title="Langkah sebelumnya" disabled>◀</button>
+            <button class="pb-btn pb-primary" id="btnPlayPause" title="Putar / Jeda" disabled>▶ Putar</button>
+            <button class="pb-btn" id="btnStepNext" title="Langkah berikutnya" disabled>▶</button>
+            <button class="pb-btn" id="btnStepEnd" title="Langsung ke hasil akhir" disabled>▶|</button>
+            <label class="speed-control">
+              <span>Kecepatan</span>
+              <select id="speedSelect">
+                <option value="1300">0.5x</option>
+                <option value="750" selected>1x</option>
+                <option value="380">2x</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar Inspector -->
+      <aside class="inspector-panel">
+        <nav class="tab-nav" role="tablist">
+          <button class="tab-btn active" data-tab="simulasi" role="tab">Simulasi</button>
+          <button class="tab-btn" data-tab="query" role="tab">Query DB</button>
+          <button class="tab-btn" data-tab="edit" role="tab">Kelola Data</button>
+        </nav>
+
+        <!-- TAB 1: SIMULASI ALGORITMA -->
+        <div class="tab-pane active" id="tab-simulasi">
+          <div class="card">
+            <div class="card-header">
+              <h2>Pengaturan Algoritma</h2>
+              <span class="helper-chip" id="algoTagInfo">Queue (FIFO)</span>
+            </div>
+
+            <div class="algo-pills" id="algoSelector">
+              <button class="algo-pill active" data-algo="bfs">BFS</button>
+              <button class="algo-pill" data-algo="dfs">DFS</button>
+              <button class="algo-pill" data-algo="dijkstra">Dijkstra</button>
+            </div>
+            <p class="algo-desc" id="algoDesc">
+              Menelusuri graf melebar per tingkat. Menjamin jumlah lompatan (transit) paling sedikit.
+            </p>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Simpul Asal</span>
+                <select id="simStart"></select>
+              </label>
+              <label class="field">
+                <span>Simpul Tujuan</span>
+                <select id="simTarget"></select>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Filter Relasi (Opsional)</span>
+              <select id="simRelation">
+                <option value="">Semua Relasi</option>
+              </select>
+            </label>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnRunAlgo">Jalankan Simulasi</button>
+              <button class="btn btn-secondary" id="btnCompareAll">Bandingkan 3 Algoritma</button>
+            </div>
+          </div>
+
+          <!-- Live State Card -->
+          <div class="card" id="liveStateCard">
+            <div class="card-header">
+              <h3 id="frontierTitle">Isi Struktur Data</h3>
+              <button class="link-btn" id="btnClearSim">Bersihkan</button>
+            </div>
+            <div class="chip-list" id="frontierChips">
+              <span class="muted-text">Belum ada simulasi aktif.</span>
+            </div>
+
+            <div id="dijkstraTableWrap" class="hidden">
+              <h4 class="sub-heading">Tabel Jarak Minimum (Dijkstra)</h4>
+              <div class="mini-table-wrap">
+                <table class="mini-table" id="dijkstraTable">
+                  <thead>
+                    <tr><th>Simpul</th><th>Jarak</th><th>Status</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Summary / Comparison Card -->
+          <div class="card" id="resultSummaryCard">
+            <div class="card-header">
+              <h3 id="summaryTitle">Ringkasan Hasil</h3>
+            </div>
+            <div id="summaryContent">
+              <p class="muted-text">Hasil rute, jumlah langkah, dan total bobot akan tampil di sini.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: QUERY GRAPH DB -->
+        <div class="tab-pane" id="tab-query">
+          <div class="card">
+            <div class="card-header">
+              <h2>Query Graph Database</h2>
+              <button class="link-btn" id="btnClearQuery">Reset Highlight</button>
+            </div>
+
+            <div class="algo-pills" id="queryModeSelector">
+              <button class="algo-pill active" data-qmode="find_nodes">Cari Node</button>
+              <button class="algo-pill" data-qmode="match_pattern">Pola Relasi</button>
+              <button class="algo-pill" data-qmode="recommend">Rekomendasi 2-Hop</button>
+            </div>
+
+            <!-- Mode: Find Nodes -->
+            <div class="qmode-panel" id="qpanel-find_nodes">
+              <label class="field">
+                <span>Label Simpul</span>
+                <select id="qNodeLabel">
+                  <option value="">Semua Label</option>
+                </select>
+              </label>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Nama Properti (opsional)</span>
+                  <input type="text" id="qPropKey" placeholder="mis. kota / minat" />
+                </label>
+                <label class="field">
+                  <span>Nilai Properti</span>
+                  <input type="text" id="qPropVal" placeholder="mis. Depok / AI" />
+                </label>
+              </div>
+            </div>
+
+            <!-- Mode: Match Pattern -->
+            <div class="qmode-panel hidden" id="qpanel-match_pattern">
+              <label class="field">
+                <span>Label Asal</span>
+                <select id="qSrcLabel">
+                  <option value="">Semua Label</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Tipe Relasi</span>
+                <select id="qRelType">
+                  <option value="">Semua Relasi</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Label Tujuan</span>
+                <select id="qDstLabel">
+                  <option value="">Semua Label</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Mode: Recommend 2-Hop -->
+            <div class="qmode-panel hidden" id="qpanel-recommend">
+              <label class="field">
+                <span>Cari Rekomendasi untuk Simpul</span>
+                <select id="qRecNode"></select>
+              </label>
+              <label class="field">
+                <span>Berdasarkan Relasi (opsional)</span>
+                <select id="qRecRel">
+                  <option value="">Semua Relasi</option>
+                </select>
+              </label>
+            </div>
+
+            <button class="btn btn-primary btn-full" id="btnRunQuery">Eksekusi Query</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Representasi Query (Cypher Style)</h3>
+            </div>
+            <pre class="cypher-box" id="cypherPreview">MATCH (n) RETURN n</pre>
+            <div id="queryResults" class="query-results">
+              <p class="muted-text">Jalankan query untuk melihat simpul dan relasi yang cocok.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: KELOLA DATA (CRUD) -->
+        <div class="tab-pane" id="tab-edit">
+          <!-- Selected Element Inspector -->
+          <div class="card" id="selectionCard">
+            <div class="card-header">
+              <h3>Inspektur Elemen Terpilih</h3>
+            </div>
+            <div id="selectionContent">
+              <p class="muted-text">Klik simpul atau panah relasi di kanvas untuk melihat detail atau menghapusnya.</p>
+            </div>
+          </div>
+
+          <!-- Add Node -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Tambah Simpul (Node)</h3>
+            </div>
+            <form id="formAddNode" class="stack-form">
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>ID Unik</span>
+                  <input type="text" id="newNodeId" placeholder="mis. bekasi" required />
+                </label>
+                <label class="field">
+                  <span>Label</span>
+                  <input type="text" id="newNodeLabel" placeholder="mis. Stasiun" required />
+                </label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Nama Tampilan</span>
+                  <input type="text" id="newNodeName" placeholder="mis. Stasiun Bekasi" />
+                </label>
+                <label class="field">
+                  <span>Kota / Info</span>
+                  <input type="text" id="newNodeKota" placeholder="mis. Bekasi" />
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Tambah Simpul</button>
+            </form>
+          </div>
+
+          <!-- Add Edge -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Tambah Relasi (Edge)</h3>
+            </div>
+            <form id="formAddEdge" class="stack-form">
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Dari Simpul</span>
+                  <select id="newEdgeSrc" required></select>
+                </label>
+                <label class="field">
+                  <span>Ke Simpul</span>
+                  <select id="newEdgeDst" required></select>
+                </label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Tipe Relasi</span>
+                  <input type="text" id="newEdgeRel" placeholder="mis. JALUR_KERETA" required />
+                </label>
+                <label class="field">
+                  <span>Bobot (Angka)</span>
+                  <input type="number" id="newEdgeWeight" value="5" step="0.5" required />
+                </label>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="newEdgeBidir" checked />
+                <span>Buat relasi dua arah (bolak-balik)</span>
+              </label>
+              <button type="submit" class="btn btn-secondary btn-full">Tambah Relasi</button>
+            </form>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
