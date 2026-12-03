@@ -93,7 +93,6 @@ PRESETS = {
     "dasar_5_titik": {
         "title": "Latihan Dasar (5 Titik)",
         "description": "Graf ringkas A sampai E untuk melihat cara Dijkstra memperbarui jarak terpendek.",
-        "unit": "",
         "default_start": "A",
         "default_target": "E",
         "builder": build_basic_5_node_graph,
@@ -101,7 +100,6 @@ PRESETS = {
     "kota_transportasi": {
         "title": "Peta Rute Kota",
         "description": "Peta rute Stasiun Gambir ke Kampus UI (jalur 3 ruas 19 km lebih hemat dari 2 ruas 32 km).",
-        "unit": "km",
         "default_start": "gambir",
         "default_target": "kampus_ui",
         "builder": build_city_transport_graph,

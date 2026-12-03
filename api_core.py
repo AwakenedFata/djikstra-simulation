@@ -32,7 +32,6 @@ def build_snapshot(db: GraphDatabase, preset_key: str) -> dict[str, Any]:
             key: {
                 "title": meta["title"],
                 "description": meta["description"],
-                "unit": meta.get("unit", ""),
                 "default_start": meta["default_start"],
                 "default_target": meta["default_target"],
             }
