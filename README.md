@@ -14,10 +14,13 @@ Program pembelajaran interaktif untuk memahami cara kerja **Algoritma Dijkstra**
 
 ## Cara Menjalankan Secara Lokal
 
+> Program ini hanya memakai library standar bawaan Python, sehingga tidak memerlukan `pip install` tambahan.
+
 - **Antarmuka Web Interaktif**:
   ```powershell
   python ui_app.py
   ```
+  *(Jika perintah `python` di Windows mengarah ke path environment yang tidak aktif, jalankan dengan path Python utama, misalnya `D:\python.exe ui_app.py`.)*
 - **Demo Otomatis di Terminal**:
   ```powershell
   python main.py --demo
