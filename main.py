@@ -1,11 +1,14 @@
 """
-Program CLI Sederhana — Mini Graph Database & Algoritma Graf
-------------------------------------------------------------
-Menyediakan dua cara pakai:
-1. Mode Demo Otomatis (`python main.py --demo`) untuk menampilkan seluruh
-   kemampuan program secara cepat dan rapi.
-2. Mode Menu Interaktif (`python main.py`) untuk eksplorasi langsung saat demo
-   atau presentasi kelompok.
+Program CLI Sederhana — Simulasi Algoritma Dijkstra
+---------------------------------------------------
+Menampilkan simulasi pencarian rute terpendek dengan Algoritma Dijkstra
+secara jelas, ringkas, dan mudah dijelaskan saat presentasi.
+
+Cara menjalankan:
+1. Demo otomatis (langsung tampilkan hasil kedua peta):
+   python main.py --demo
+2. Menu interaktif:
+   python main.py
 """
 
 from __future__ import annotations
@@ -18,11 +21,18 @@ from graph_db import GraphDatabase
 from sample_data import PRESETS, load_preset
 
 
-def format_path(db: GraphDatabase, path: list[str]) -> str:
+def format_weight(db: GraphDatabase, value: float | None) -> str:
+    if value is None:
+        return "-"
+    num = f"{int(value)}" if float(value).is_integer() else f"{round(value, 2):g}"
+    return f"{num} {db.unit}".strip() if db.unit else num
+
+
+def format_route(db: GraphDatabase, path: list[str]) -> str:
     if not path:
-        return "(tidak ada jalur)"
-    labels = [f"{db.nodes[nid].properties.get('nama', nid)} ({nid})" for nid in path]
-    return " -> ".join(labels)
+        return "(tidak ada rute)"
+    names = [str(db.nodes[nid].properties.get("nama", nid)) for nid in path]
+    return " -> ".join(names)
 
 
 def print_header(title: str) -> None:
@@ -32,113 +42,99 @@ def print_header(title: str) -> None:
     print(line)
 
 
-def print_graph_summary(db: GraphDatabase) -> None:
-    edges = db.all_edges()
-    print_header(f"ISI GRAPH DATABASE: {db.name}")
-    print(f"Total Simpul (Node): {len(db.nodes)} | Total Relasi (Edge): {len(edges)}\n")
+def print_map_overview(db: GraphDatabase) -> None:
+    print_header(f"PETA JALUR: {db.name}")
+    print(f"Jumlah Titik: {len(db.nodes)} | Jumlah Jalur Berarah: {len(db.all_edges())}\n")
 
-    print("[ Daftar Simpul / Node ]")
+    print("[ Daftar Titik ]")
     for node in db.nodes.values():
-        props = ", ".join(f"{k}={v}" for k, v in node.properties.items())
-        print(f"  - {node.id:<14} | Label: {node.label:<13} | {props}")
+        nama = node.properties.get("nama", node.id)
+        print(f"  - {nama} (kode: {node.id})")
 
-    print("\n[ Daftar Relasi / Edge (Adjacency List) ]")
-    for edge in edges:
-        print(
-            f"  - {edge.source:<14} --[{edge.relation}, bobot={edge.weight:g}]--> {edge.target}"
+    print("\n[ Daftar Jalur & Jarak ]")
+    shown_pairs: set[tuple[str, str, float]] = set()
+    for edge in db.all_edges():
+        reverse_same = any(
+            e.source == edge.target and e.target == edge.source and e.weight == edge.weight
+            for e in db.adjacency[edge.target]
         )
+        src_name = db.nodes[edge.source].properties.get("nama", edge.source)
+        dst_name = db.nodes[edge.target].properties.get("nama", edge.target)
+        if reverse_same:
+            pair = tuple(sorted((edge.source, edge.target))) + (edge.weight,)
+            if pair in shown_pairs:
+                continue
+            shown_pairs.add(pair)
+            print(f"  - {src_name:<20} <---> {dst_name:<20} (jarak: {format_weight(db, edge.weight)})")
+        else:
+            print(f"  - {src_name:<20} ----> {dst_name:<20} (jarak: {format_weight(db, edge.weight)})")
 
 
-def print_algorithm_result(db: GraphDatabase, result: dict) -> None:
-    algo = result["algorithm"]
+def print_dijkstra_result(
+    db: GraphDatabase, result: dict, show_steps: bool = True
+) -> None:
     start = result["start"]
     target = result["target"]
+    start_name = db.nodes[start].properties.get("nama", start)
+    target_name = (
+        db.nodes[target].properties.get("nama", target) if target else "Semua Titik"
+    )
 
-    print(f"\n--- Hasil {algo} ---")
-    print(f"Asal   : {db.nodes[start].properties.get('nama', start)} ({start})")
+    print_header(f"HASIL DIJKSTRA: {start_name} -> {target_name}")
+    if show_steps:
+        print("[ Proses Langkah demi Langkah ]")
+        for idx, step in enumerate(result["steps"], start=1):
+            print(f"  {idx:02d}. [{step['action_label']}] {step['message']}")
+
+    print("\n[ Ringkasan Hasil ]")
     if target:
-        print(f"Tujuan : {db.nodes[target].properties.get('nama', target)} ({target})")
-    print(f"Ditemukan         : {'Ya' if result['found'] else 'Tidak'}")
-    print(f"Urutan Kunjungan  : {' -> '.join(result['order'])}")
-    if target and result["found"]:
-        print(f"Jalur Terpilih    : {format_path(db, result['path'])}")
-        print(f"Jumlah Langkah    : {result['hops']} lompatan (edge)")
-        print(f"Total Bobot Jalur : {result['total_weight']:g}")
+        if result["found"]:
+            print(f"  Rute Terpendek : {format_route(db, result['path'])}")
+            print(f"  Total Jarak    : {format_weight(db, result['total_weight'])}")
+            print(f"  Jumlah Ruas    : {result['hops']} jalur dilewati")
+        else:
+            print("  Tidak ditemukan rute dari titik awal menuju titik tujuan.")
+    else:
+        print("  Jarak terpendek ke setiap titik:")
+        for nid, dist in result["distances"].items():
+            nama = db.nodes[nid].properties.get("nama", nid)
+            dist_text = "∞ (tak terjangkau)" if dist is None else format_weight(db, dist)
+            print(f"    - {nama:<20} : {dist_text}")
 
 
 def run_demo() -> None:
-    """Menampilkan demo lengkap yang mudah dibaca untuk kedua dataset."""
+    """Menjalankan simulasi contoh pada kedua peta untuk presentasi cepat."""
+    db_basic = load_preset("dasar_5_titik")
+    print_map_overview(db_basic)
+    res_basic = db_basic.dijkstra("A", "E")
+    print_dijkstra_result(db_basic, res_basic, show_steps=True)
+
     db_city = load_preset("kota_transportasi")
-    print_graph_summary(db_city)
-
-    print_header("QUERY GRAPH DATABASE (DATASET KOTA)")
-    stasiun = db_city.find_nodes(label="Stasiun")
-    print("1. Cari semua node dengan label 'Stasiun':")
-    for node in stasiun:
-        print(f"   - {node.properties.get('nama')} (kota: {node.properties.get('kota')})")
-
-    kereta = db_city.match_pattern(relation="JALUR_KERETA")
-    print(f"\n2. Pola relasi JALUR_KERETA (ditemukan {len(kereta)} sisi berarah):")
-    for m in kereta[:6]:
-        print(
-            f"   - {m['source'].id} -> {m['target'].id} ({m['edge'].weight:g} km)"
-        )
-    if len(kereta) > 6:
-        print(f"   ... dan {len(kereta) - 6} relasi lainnya.")
-
-    print_header("PERBANDINGAN ALGORITMA: gambir -> kampus_ui")
-    bfs_res = db_city.bfs("gambir", "kampus_ui")
-    dfs_res = db_city.dfs("gambir", "kampus_ui")
-    dij_res = db_city.dijkstra("gambir", "kampus_ui")
-
-    for res in (bfs_res, dfs_res, dij_res):
-        print_algorithm_result(db_city, res)
-
-    print("\n[ Kesimpulan Perbandingan ]")
+    print_map_overview(db_city)
+    res_city = db_city.dijkstra("gambir", "kampus_ui")
+    print_dijkstra_result(db_city, res_city, show_steps=False)
     print(
-        f"  * BFS memilih {bfs_res['hops']} langkah (transit paling sedikit), "
-        f"total jarak {bfs_res['total_weight']:g} km."
+        "\n  Catatan Pedagogis: Jalur 2 ruas lewat Terminal Senen memakan 32 km,\n"
+        "  sedangkan Algoritma Dijkstra menemukan jalur 3 ruas lewat Manggarai & Depok\n"
+        "  yang totalnya hanya 19 km."
     )
-    print(
-        f"  * DFS memilih {dfs_res['hops']} langkah (menelusuri cabang terdalam dulu), "
-        f"total jarak {dfs_res['total_weight']:g} km."
-    )
-    print(
-        f"  * Dijkstra memilih {dij_res['hops']} langkah dengan total jarak paling pendek "
-        f"yaitu {dij_res['total_weight']:g} km."
-    )
-
-    db_social = load_preset("jejaring_sosial")
-    print_header("DEMO REKOMENDASI 2-HOP (DATASET JEJARING MAHASISWA)")
-    recs = db_social.recommend_connections("andi", relation="BERTEMAN")
-    print("Rekomendasi teman baru untuk 'Andi' berdasarkan teman bersama (2-hop):")
-    for item in recs:
-        cand = item["node"]
-        via = ", ".join(item["via"])
-        print(
-            f"  - {cand.properties.get('nama', cand.id)} ({cand.id}) | "
-            f"Mutual: {item['mutual_count']} (lewat: {via})"
-        )
 
 
 def interactive_menu() -> None:
-    current_key = "kota_transportasi"
+    current_key = "dasar_5_titik"
     db = load_preset(current_key)
 
     while True:
-        print_header(f"MINI GRAPH DATABASE CLI | Dataset: {PRESETS[current_key]['title']}")
-        print("1. Jalankan Demo Lengkap (Rekomendasi Awal)")
-        print("2. Lihat Semua Node & Edge")
-        print("3. Query Graph DB (Filter Label / Pola Relasi)")
-        print("4. Jalankan Algoritma (BFS / DFS / Dijkstra)")
-        print("5. Bandingkan BFS vs DFS vs Dijkstra")
-        print("6. Rekomendasi Koneksi 2-Hop")
-        print("7. Tambah Node atau Edge Baru")
-        print("8. Ganti Dataset Contoh")
-        print("9. Simpan / Muat Database ke File JSON")
+        print_header(f"SIMULASI DIJKSTRA CLI | Peta: {PRESETS[current_key]['title']}")
+        print("1. Jalankan Demo Lengkap (Siap Presentasi)")
+        print("2. Lihat Daftar Titik & Jalur Saat Ini")
+        print("3. Cari Rute Terpendek (Dijkstra)")
+        print("4. Tambah Titik atau Jalur Baru")
+        print("5. Ganti Peta Contoh")
+        print("6. Simpan / Muat Peta (JSON)")
         print("0. Keluar")
 
-        choice = input("\nPilih menu (0-9): ").strip()
+        choice = input("\nPilih menu (0-6): ").strip()
 
         try:
             if choice == "0":
@@ -147,115 +143,63 @@ def interactive_menu() -> None:
             elif choice == "1":
                 run_demo()
             elif choice == "2":
-                print_graph_summary(db)
+                print_map_overview(db)
             elif choice == "3":
-                label = input("Filter Label Node (kosongkan jika semua): ").strip() or None
-                rel = input("Filter Tipe Relasi (kosongkan jika tidak cek pola): ").strip() or None
-                if rel:
-                    matches = db.match_pattern(source_label=label, relation=rel)
-                    print(f"\nDitemukan {len(matches)} relasi:")
-                    for m in matches:
-                        print(
-                            f"  - ({m['source'].id}:{m['source'].label}) "
-                            f"-[{m['edge'].relation}, {m['edge'].weight:g}]-> "
-                            f"({m['target'].id}:{m['target'].label})"
-                        )
-                else:
-                    nodes = db.find_nodes(label=label)
-                    print(f"\nDitemukan {len(nodes)} simpul:")
-                    for n in nodes:
-                        print(f"  - {n.id} ({n.label}): {n.properties}")
-            elif choice in {"4", "5"}:
-                print("\nDaftar ID Node:", ", ".join(db.nodes.keys()))
-                start = input("ID Node Awal   : ").strip()
-                target = input("ID Node Tujuan : ").strip() or None
-                if choice == "4":
-                    algo = input("Algoritma (bfs/dfs/dijkstra): ").strip().lower()
-                    if algo == "bfs":
-                        res = db.bfs(start, target)
-                    elif algo == "dfs":
-                        res = db.dfs(start, target)
-                    elif algo == "dijkstra":
-                        res = db.dijkstra(start, target)
-                    else:
-                        print("Pilihan algoritma tidak dikenal.")
-                        continue
-                    print_algorithm_result(db, res)
-                    show_steps = input("\nTampilkan trace langkah demi langkah? (y/n): ").strip().lower()
-                    if show_steps == "y":
-                        for idx, step in enumerate(res["steps"], start=1):
-                            print(f"  [{idx:02d}] {step['message']}")
-                else:
-                    if not target:
-                        print("Isi ID Node Tujuan untuk membandingkan jalur.")
-                        continue
-                    for fn in (db.bfs, db.dfs, db.dijkstra):
-                        print_algorithm_result(db, fn(start, target))
-            elif choice == "6":
-                print("\nDaftar ID Node:", ", ".join(db.nodes.keys()))
-                nid = input("ID Node yang ingin dicari rekomendasinya: ").strip()
-                rel = input("Filter Relasi (kosongkan jika semua): ").strip() or None
-                recs = db.recommend_connections(nid, relation=rel)
-                if not recs:
-                    print("Tidak ada rekomendasi 2-hop ditemukan.")
-                else:
-                    for item in recs:
-                        print(
-                            f"  - {item['node'].id} | mutual={item['mutual_count']} "
-                            f"| via={', '.join(item['via'])}"
-                        )
-            elif choice == "7":
-                sub = input("Tambah [1] Node atau [2] Edge? ").strip()
+                print("\nKode Titik tersedia:", ", ".join(db.nodes.keys()))
+                start = input("Titik Awal   : ").strip()
+                target = input("Titik Tujuan (kosongkan untuk cek semua titik): ").strip() or None
+                res = db.dijkstra(start, target)
+                print_dijkstra_result(db, res, show_steps=True)
+            elif choice == "4":
+                sub = input("Tambah [1] Titik atau [2] Jalur? ").strip()
                 if sub == "1":
-                    nid = input("ID Node baru (tanpa spasi, mis. bandung): ").strip()
-                    label = input("Label (mis. Stasiun/Mahasiswa): ").strip()
-                    nama = input("Nama tampilan: ").strip()
-                    db.add_node(nid, label, {"nama": nama or nid}, x=420, y=260)
-                    print(f"Node '{nid}' berhasil ditambahkan.")
+                    kode = input("Kode singkat (mis. bekasi): ").strip()
+                    nama = input("Nama titik (mis. Stasiun Bekasi): ").strip()
+                    db.add_node(kode, "Titik", {"nama": nama or kode}, x=420, y=240)
+                    print(f"Titik '{nama or kode}' berhasil ditambahkan.")
                 elif sub == "2":
-                    src = input("Node Asal   : ").strip()
-                    dst = input("Node Tujuan : ").strip()
-                    rel = input("Tipe Relasi : ").strip()
-                    w = float(input("Bobot angka : ").strip() or "1")
-                    bidir = input("Dua arah? (y/n): ").strip().lower() == "y"
-                    db.add_edge(src, dst, rel, weight=w, bidirectional=bidir)
-                    print("Relasi berhasil ditambahkan.")
-            elif choice == "8":
-                print("\nDataset tersedia:")
+                    src = input("Dari kode titik : ").strip()
+                    dst = input("Ke kode titik   : ").strip()
+                    w = float(input("Jarak / bobot   : ").strip() or "1")
+                    bidir = input("Jalur dua arah? (y/n): ").strip().lower() != "n"
+                    db.add_edge(src, dst, "JALUR", weight=w, bidirectional=bidir)
+                    print("Jalur berhasil ditambahkan.")
+            elif choice == "5":
+                print("\nPeta contoh tersedia:")
                 keys = list(PRESETS.keys())
-                for i, k in enumerate(keys, start=1):
-                    print(f"  {i}. {k} - {PRESETS[k]['title']}")
-                idx = int(input("Pilih nomor dataset: ").strip()) - 1
-                if 0 <= idx < len(keys):
-                    current_key = keys[idx]
+                for idx, k in enumerate(keys, start=1):
+                    print(f"  {idx}. {PRESETS[k]['title']} - {PRESETS[k]['description']}")
+                sel = int(input("Pilih nomor peta: ").strip()) - 1
+                if 0 <= sel < len(keys):
+                    current_key = keys[sel]
                     db = load_preset(current_key)
-                    print(f"Berhasil beralih ke dataset '{PRESETS[current_key]['title']}'.")
-            elif choice == "9":
+                    print(f"Berhasil beralih ke '{PRESETS[current_key]['title']}'.")
+            elif choice == "6":
                 action = input("[1] Simpan ke JSON atau [2] Muat dari JSON? ").strip()
                 file_path = Path(
-                    input("Nama file (default: graph_backup.json): ").strip()
-                    or "graph_backup.json"
+                    input("Nama file (default: peta_dijkstra.json): ").strip()
+                    or "peta_dijkstra.json"
                 )
                 if action == "1":
                     db.save_to_file(file_path)
-                    print(f"Database tersimpan di '{file_path}'.")
+                    print(f"Peta tersimpan di '{file_path}'.")
                 elif action == "2":
                     db = GraphDatabase.load_from_file(file_path)
-                    print(f"Database dimuat dari '{file_path}'.")
+                    print(f"Peta dimuat dari '{file_path}'.")
             else:
                 print("Pilihan tidak valid.")
         except Exception as exc:
-            print(f"\n[Error] {exc}")
+            print(f"\n[Peringatan] {exc}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Mini Graph Database & Algoritma Graf (BFS, DFS, Dijkstra)"
+        description="Simulasi Algoritma Dijkstra - Pencarian Jalur Terpendek"
     )
     parser.add_argument(
         "--demo",
         action="store_true",
-        help="Langsung jalankan demo otomatis tanpa menu interaktif.",
+        help="Langsung jalankan simulasi demo lengkap.",
     )
     args = parser.parse_args()
 

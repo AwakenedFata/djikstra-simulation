@@ -1,14 +1,13 @@
 """
-Mini Graph Database & Algoritma Graf (Pure Python)
-------------------------------------------------
-Implementasi sederhana namun akurat dari model Property Graph menggunakan
-struktur data Adjacency List, dilengkapi operasi CRUD, Query pola relasi,
-rekomendasi koneksi 2-hop, serta algoritma BFS, DFS, dan Dijkstra.
+Engine Graf & Algoritma Dijkstra (Pure Python)
+--------------------------------------------
+Implementasi sederhana dan terfokus untuk memodelkan graf berbobot
+serta mencari rute terpendek menggunakan Algoritma Dijkstra lengkap dengan
+rekaman langkah demi langkah untuk kebutuhan simulasi dan pembelajaran.
 """
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass, field
 import heapq
 import json
@@ -19,7 +18,7 @@ from typing import Any
 
 @dataclass
 class Node:
-    """Merepresentasikan simpul (entitas) di dalam Graph Database."""
+    """Merepresentasikan titik (simpul) di dalam graf."""
 
     id: str
     label: str
@@ -40,7 +39,7 @@ class Node:
     def from_dict(cls, data: dict[str, Any]) -> Node:
         return cls(
             id=str(data["id"]),
-            label=str(data["label"]),
+            label=str(data.get("label", "Titik")),
             properties=dict(data.get("properties", {})),
             x=float(data.get("x", 0.0)),
             y=float(data.get("y", 0.0)),
@@ -49,7 +48,7 @@ class Node:
 
 @dataclass
 class Edge:
-    """Merepresentasikan sisi (relasi berarah & berbobot) antar dua simpul."""
+    """Merepresentasikan jalur penghubung berarah dan berbobot antar dua titik."""
 
     source: str
     target: str
@@ -71,7 +70,7 @@ class Edge:
         return cls(
             source=str(data["source"]),
             target=str(data["target"]),
-            relation=str(data["relation"]),
+            relation=str(data.get("relation", "JALUR")),
             weight=float(data.get("weight", 1.0)),
             properties=dict(data.get("properties", {})),
         )
@@ -79,37 +78,34 @@ class Edge:
 
 class GraphDatabase:
     """
-    Mini Graph Database berbasis Property Graph dan Adjacency List.
-
-    - nodes: mapping node_id -> Node
-    - adjacency: mapping source_id -> list[Edge] (semua relasi keluar dari node)
+    Penyimpanan graf berbasis daftar tetangga (Adjacency List)
+    yang difokuskan untuk simulasi rute terpendek Algoritma Dijkstra.
     """
 
-    def __init__(self, name: str = "Mini Graph DB") -> None:
+    def __init__(self, name: str = "Peta Graf", unit: str = "") -> None:
         self.name = name
+        self.unit = unit
         self.nodes: dict[str, Node] = {}
         self.adjacency: dict[str, list[Edge]] = {}
 
     # ------------------------------------------------------------------
-    # Operasi CRUD (Create, Read, Update, Delete)
+    # Kelola Titik & Jalur
     # ------------------------------------------------------------------
 
     def add_node(
         self,
         node_id: str,
-        label: str,
+        label: str = "Titik",
         properties: dict[str, Any] | None = None,
         x: float = 0.0,
         y: float = 0.0,
     ) -> Node:
         clean_id = node_id.strip()
-        clean_label = label.strip()
+        clean_label = label.strip() or "Titik"
         if not clean_id:
-            raise ValueError("ID simpul tidak boleh kosong.")
-        if not clean_label:
-            raise ValueError("Label simpul tidak boleh kosong.")
+            raise ValueError("Nama atau kode titik tidak boleh kosong.")
         if clean_id in self.nodes:
-            raise ValueError(f"Simpul dengan ID '{clean_id}' sudah ada.")
+            raise ValueError(f"Titik '{clean_id}' sudah ada di peta.")
 
         node = Node(
             id=clean_id,
@@ -122,32 +118,13 @@ class GraphDatabase:
         self.adjacency[clean_id] = []
         return node
 
-    def update_node(
-        self,
-        node_id: str,
-        label: str | None = None,
-        properties: dict[str, Any] | None = None,
-    ) -> Node:
-        if node_id not in self.nodes:
-            raise KeyError(f"Simpul '{node_id}' tidak ditemukan.")
-        node = self.nodes[node_id]
-        if label is not None:
-            clean_label = label.strip()
-            if not clean_label:
-                raise ValueError("Label simpul tidak boleh kosong.")
-            node.label = clean_label
-        if properties is not None:
-            node.properties.update(properties)
-        return node
-
     def delete_node(self, node_id: str) -> None:
         if node_id not in self.nodes:
-            raise KeyError(f"Simpul '{node_id}' tidak ditemukan.")
+            raise KeyError(f"Titik '{node_id}' tidak ditemukan.")
 
         del self.nodes[node_id]
         del self.adjacency[node_id]
 
-        # Hapus seluruh edge dari simpul lain yang menunjuk ke simpul ini
         for src_id, edges in self.adjacency.items():
             self.adjacency[src_id] = [e for e in edges if e.target != node_id]
 
@@ -155,25 +132,25 @@ class GraphDatabase:
         self,
         source: str,
         target: str,
-        relation: str,
+        relation: str = "JALUR",
         weight: float = 1.0,
         properties: dict[str, Any] | None = None,
         bidirectional: bool = False,
     ) -> list[Edge]:
         if source not in self.nodes:
-            raise KeyError(f"Simpul asal '{source}' tidak ditemukan.")
+            raise KeyError(f"Titik asal '{source}' tidak ditemukan.")
         if target not in self.nodes:
-            raise KeyError(f"Simpul tujuan '{target}' tidak ditemukan.")
+            raise KeyError(f"Titik tujuan '{target}' tidak ditemukan.")
 
-        clean_rel = relation.strip()
-        if not clean_rel:
-            raise ValueError("Tipe relasi tidak boleh kosong.")
-
+        clean_rel = relation.strip() or "JALUR"
         numeric_weight = float(weight)
         if math.isnan(numeric_weight) or math.isinf(numeric_weight):
-            raise ValueError("Bobot sisi harus berupa angka valid.")
+            raise ValueError("Jarak atau bobot harus berupa angka yang valid.")
+        if numeric_weight < 0:
+            raise ValueError(
+                "Algoritma Dijkstra tidak menerima jarak atau bobot bernilai negatif."
+            )
 
-        created: list[Edge] = []
         pairs = [(source, target)]
         if bidirectional and source != target:
             pairs.append((target, source))
@@ -182,9 +159,11 @@ class GraphDatabase:
             for existing in self.adjacency[src]:
                 if existing.target == dst and existing.relation == clean_rel:
                     raise ValueError(
-                        f"Relasi '{src} -[{clean_rel}]-> {dst}' sudah ada."
+                        f"Jalur dari '{self._display_name(src)}' ke "
+                        f"'{self._display_name(dst)}' sudah ada."
                     )
 
+        created: list[Edge] = []
         for src, dst in pairs:
             edge = Edge(
                 source=src,
@@ -198,6 +177,37 @@ class GraphDatabase:
 
         return created
 
+    def update_edge_weight(
+        self,
+        source: str,
+        target: str,
+        weight: float,
+        relation: str | None = None,
+        bidirectional: bool = True,
+    ) -> int:
+        if source not in self.nodes or target not in self.nodes:
+            raise KeyError("Titik asal atau tujuan tidak ditemukan.")
+
+        numeric_weight = float(weight)
+        if math.isnan(numeric_weight) or math.isinf(numeric_weight):
+            raise ValueError("Jarak atau bobot harus berupa angka yang valid.")
+        if numeric_weight < 0:
+            raise ValueError(
+                "Algoritma Dijkstra tidak menerima jarak atau bobot bernilai negatif."
+            )
+
+        pairs = [(source, target)]
+        if bidirectional and source != target:
+            pairs.append((target, source))
+
+        updated = 0
+        for src, dst in pairs:
+            for edge in self.adjacency[src]:
+                if edge.target == dst and (relation is None or edge.relation == relation):
+                    edge.weight = numeric_weight
+                    updated += 1
+        return updated
+
     def delete_edge(
         self,
         source: str,
@@ -206,13 +216,13 @@ class GraphDatabase:
         bidirectional: bool = False,
     ) -> int:
         if source not in self.nodes or target not in self.nodes:
-            raise KeyError("Simpul asal atau tujuan tidak ditemukan.")
+            raise KeyError("Titik asal atau tujuan tidak ditemukan.")
 
-        removed = 0
         pairs = [(source, target)]
         if bidirectional and source != target:
             pairs.append((target, source))
 
+        removed = 0
         for src, dst in pairs:
             before = len(self.adjacency[src])
             self.adjacency[src] = [
@@ -226,15 +236,10 @@ class GraphDatabase:
             removed += before - len(self.adjacency[src])
         return removed
 
-    def get_neighbors(
-        self, node_id: str, relation: str | None = None
-    ) -> list[Edge]:
+    def get_neighbors(self, node_id: str) -> list[Edge]:
         if node_id not in self.nodes:
-            raise KeyError(f"Simpul '{node_id}' tidak ditemukan.")
-        edges = self.adjacency[node_id]
-        if relation:
-            return [e for e in edges if e.relation == relation]
-        return list(edges)
+            raise KeyError(f"Titik '{node_id}' tidak ditemukan.")
+        return list(self.adjacency[node_id])
 
     def all_edges(self) -> list[Edge]:
         edges: list[Edge] = []
@@ -243,112 +248,16 @@ class GraphDatabase:
         return edges
 
     # ------------------------------------------------------------------
-    # Query Graph Database
+    # Utilitas Format & Rekonstruksi Jalur
     # ------------------------------------------------------------------
 
-    def find_nodes(
-        self, label: str | None = None, **prop_filters: Any
-    ) -> list[Node]:
-        """Mencari simpul berdasarkan label dan/atau nilai properti."""
-        results: list[Node] = []
-        for node in self.nodes.values():
-            if label and node.label.lower() != label.lower():
-                continue
-            matched = True
-            for key, expected in prop_filters.items():
-                if key not in node.properties:
-                    matched = False
-                    break
-                actual = node.properties[key]
-                if isinstance(actual, str) and isinstance(expected, str):
-                    if expected.lower() not in actual.lower():
-                        matched = False
-                        break
-                elif actual != expected:
-                    matched = False
-                    break
-            if matched:
-                results.append(node)
-        return results
+    def _display_name(self, node_id: str) -> str:
+        node = self.nodes[node_id]
+        return str(node.properties.get("nama", node.id))
 
-    def match_pattern(
-        self,
-        source_label: str | None = None,
-        relation: str | None = None,
-        target_label: str | None = None,
-    ) -> list[dict[str, Any]]:
-        """
-        Pencarian pola graf ala Cypher:
-        MATCH (a:source_label)-[r:relation]->(b:target_label) RETURN a, r, b
-        """
-        matches: list[dict[str, Any]] = []
-        for src_id, edges in self.adjacency.items():
-            src_node = self.nodes[src_id]
-            if source_label and src_node.label.lower() != source_label.lower():
-                continue
-            for edge in edges:
-                if relation and edge.relation.lower() != relation.lower():
-                    continue
-                dst_node = self.nodes[edge.target]
-                if target_label and dst_node.label.lower() != target_label.lower():
-                    continue
-                matches.append(
-                    {
-                        "source": src_node,
-                        "edge": edge,
-                        "target": dst_node,
-                    }
-                )
-        return matches
-
-    def recommend_connections(
-        self, node_id: str, relation: str | None = None
-    ) -> list[dict[str, Any]]:
-        """
-        Rekomendasi koneksi 2-hop (teman dari teman / simpul perantara):
-        Mencari simpul yang belum terhubung langsung dari node_id, namun
-        terhubung melalui minimal satu tetangga perantara.
-        """
-        if node_id not in self.nodes:
-            raise KeyError(f"Simpul '{node_id}' tidak ditemukan.")
-
-        direct_targets = {e.target for e in self.get_neighbors(node_id, relation)}
-        via_map: dict[str, list[str]] = {}
-
-        for first_hop in self.get_neighbors(node_id, relation):
-            mid_id = first_hop.target
-            for second_hop in self.get_neighbors(mid_id, relation):
-                candidate = second_hop.target
-                if candidate == node_id or candidate in direct_targets:
-                    continue
-                via_map.setdefault(candidate, [])
-                if mid_id not in via_map[candidate]:
-                    via_map[candidate].append(mid_id)
-
-        recommendations = [
-            {
-                "node": self.nodes[cand_id],
-                "mutual_count": len(via_nodes),
-                "via": via_nodes,
-            }
-            for cand_id, via_nodes in via_map.items()
-        ]
-        recommendations.sort(
-            key=lambda item: (-item["mutual_count"], item["node"].id)
-        )
-        return recommendations
-
-    # ------------------------------------------------------------------
-    # Utilitas Rekonstruksi & Validasi
-    # ------------------------------------------------------------------
-
-    def _validate_endpoints(
-        self, start_id: str, target_id: str | None
-    ) -> None:
-        if start_id not in self.nodes:
-            raise KeyError(f"Simpul awal '{start_id}' tidak ditemukan.")
-        if target_id is not None and target_id not in self.nodes:
-            raise KeyError(f"Simpul tujuan '{target_id}' tidak ditemukan.")
+    def _format_weight(self, value: float) -> str:
+        text = f"{int(value)}" if float(value).is_integer() else f"{round(value, 2):g}"
+        return f"{text} {self.unit}".strip() if self.unit else text
 
     @staticmethod
     def _reconstruct_path(
@@ -362,402 +271,104 @@ class GraphDatabase:
         path.reverse()
         return path
 
-    def _calculate_path_weight(
-        self, path: list[str], relation: str | None = None
-    ) -> float:
-        if len(path) < 2:
-            return 0.0
-        total = 0.0
-        for u, v in zip(path, path[1:]):
-            matching = [
-                e.weight for e in self.get_neighbors(u, relation) if e.target == v
-            ]
-            if not matching:
-                return float("inf")
-            total += min(matching)
-        return total
-
-    def _display_name(self, node_id: str) -> str:
-        node = self.nodes[node_id]
-        return str(node.properties.get("nama", node.id))
-
     # ------------------------------------------------------------------
-    # Algoritma Inti Graf: BFS, DFS, Dijkstra
+    # Algoritma Inti: Dijkstra
     # ------------------------------------------------------------------
-
-    def bfs(
-        self,
-        start_id: str,
-        target_id: str | None = None,
-        relation: str | None = None,
-    ) -> dict[str, Any]:
-        """
-        Breadth-First Search (BFS):
-        Menelusuri graf melebar per tingkat menggunakan Queue (FIFO).
-        Menjamin jumlah langkah (hop/transit) paling sedikit pada graf tak berbobot.
-        """
-        self._validate_endpoints(start_id, target_id)
-
-        queue: deque[str] = deque([start_id])
-        visited: set[str] = {start_id}
-        parent: dict[str, str | None] = {start_id: None}
-        order: list[str] = []
-        steps: list[dict[str, Any]] = []
-        found = target_id is None
-
-        steps.append(
-            {
-                "action": "init",
-                "current": start_id,
-                "active_edge": None,
-                "frontier": list(queue),
-                "visited": list(visited),
-                "order": list(order),
-                "message": (
-                    f"Inisialisasi BFS: masukkan '{self._display_name(start_id)}' "
-                    f"ke dalam antrean (Queue)."
-                ),
-            }
-        )
-
-        while queue:
-            current = queue.popleft()
-            order.append(current)
-
-            steps.append(
-                {
-                    "action": "visit",
-                    "current": current,
-                    "active_edge": None,
-                    "frontier": list(queue),
-                    "visited": sorted(visited),
-                    "order": list(order),
-                    "message": (
-                        f"Ambil '{self._display_name(current)}' dari depan Queue "
-                        f"dan tandai sudah dikunjungi."
-                    ),
-                }
-            )
-
-            if target_id is not None and current == target_id:
-                found = True
-                steps.append(
-                    {
-                        "action": "found",
-                        "current": current,
-                        "active_edge": None,
-                        "frontier": list(queue),
-                        "visited": sorted(visited),
-                        "order": list(order),
-                        "message": (
-                            f"Tujuan '{self._display_name(target_id)}' ditemukan! "
-                            f"Jalur dengan jumlah langkah terdikit berhasil didapat."
-                        ),
-                    }
-                )
-                break
-
-            for edge in self.get_neighbors(current, relation):
-                nxt = edge.target
-                if nxt not in visited:
-                    visited.add(nxt)
-                    parent[nxt] = current
-                    queue.append(nxt)
-                    steps.append(
-                        {
-                            "action": "enqueue",
-                            "current": current,
-                            "active_edge": [current, nxt, edge.relation],
-                            "frontier": list(queue),
-                            "visited": sorted(visited),
-                            "order": list(order),
-                            "message": (
-                                f"Tetangga '{self._display_name(nxt)}' belum dikunjungi; "
-                                f"masukkan ke Queue lewat relasi {edge.relation}."
-                            ),
-                        }
-                    )
-                else:
-                    steps.append(
-                        {
-                            "action": "skip",
-                            "current": current,
-                            "active_edge": [current, nxt, edge.relation],
-                            "frontier": list(queue),
-                            "visited": sorted(visited),
-                            "order": list(order),
-                            "message": (
-                                f"Lewati '{self._display_name(nxt)}' karena sudah pernah "
-                                f"masuk antrean/dikunjungi."
-                            ),
-                        }
-                    )
-
-        path = (
-            self._reconstruct_path(parent, target_id)
-            if target_id is not None and found
-            else []
-        )
-        total_weight = (
-            self._calculate_path_weight(path, relation) if path else None
-        )
-
-        if target_id is not None and not found:
-            steps.append(
-                {
-                    "action": "not_found",
-                    "current": None,
-                    "active_edge": None,
-                    "frontier": [],
-                    "visited": sorted(visited),
-                    "order": list(order),
-                    "message": (
-                        f"Antrean kosong: tidak ada jalur dari "
-                        f"'{self._display_name(start_id)}' ke '{self._display_name(target_id)}'."
-                    ),
-                }
-            )
-
-        return {
-            "algorithm": "BFS",
-            "start": start_id,
-            "target": target_id,
-            "found": found,
-            "order": order,
-            "path": path,
-            "hops": max(0, len(path) - 1) if path else None,
-            "total_weight": total_weight,
-            "steps": steps,
-        }
-
-    def dfs(
-        self,
-        start_id: str,
-        target_id: str | None = None,
-        relation: str | None = None,
-    ) -> dict[str, Any]:
-        """
-        Depth-First Search (DFS):
-        Menelusuri satu cabang sampai ke ujung terdalam sebelum mundur (backtrack).
-        """
-        self._validate_endpoints(start_id, target_id)
-
-        visited: set[str] = set()
-        parent: dict[str, str | None] = {start_id: None}
-        order: list[str] = []
-        call_stack: list[str] = []
-        steps: list[dict[str, Any]] = []
-        found = target_id is None
-
-        steps.append(
-            {
-                "action": "init",
-                "current": start_id,
-                "active_edge": None,
-                "frontier": [start_id],
-                "visited": [],
-                "order": [],
-                "message": (
-                    f"Inisialisasi DFS: mulai penelusuran mendalam dari "
-                    f"'{self._display_name(start_id)}'."
-                ),
-            }
-        )
-
-        def _visit(current: str) -> None:
-            nonlocal found
-            if target_id is not None and found:
-                return
-
-            visited.add(current)
-            order.append(current)
-            call_stack.append(current)
-
-            steps.append(
-                {
-                    "action": "visit",
-                    "current": current,
-                    "active_edge": None,
-                    "frontier": list(call_stack),
-                    "visited": sorted(visited),
-                    "order": list(order),
-                    "message": (
-                        f"Kunjungi '{self._display_name(current)}' "
-                        f"(kedalaman stack: {len(call_stack)})."
-                    ),
-                }
-            )
-
-            if target_id is not None and current == target_id:
-                found = True
-                steps.append(
-                    {
-                        "action": "found",
-                        "current": current,
-                        "active_edge": None,
-                        "frontier": list(call_stack),
-                        "visited": sorted(visited),
-                        "order": list(order),
-                        "message": (
-                            f"Tujuan '{self._display_name(target_id)}' ditemukan "
-                            f"pada penelusuran DFS!"
-                        ),
-                    }
-                )
-                call_stack.pop()
-                return
-
-            for edge in self.get_neighbors(current, relation):
-                if target_id is not None and found:
-                    break
-                nxt = edge.target
-                if nxt not in visited:
-                    parent[nxt] = current
-                    steps.append(
-                        {
-                            "action": "traverse",
-                            "current": current,
-                            "active_edge": [current, nxt, edge.relation],
-                            "frontier": list(call_stack) + [nxt],
-                            "visited": sorted(visited),
-                            "order": list(order),
-                            "message": (
-                                f"Telusuri lebih dalam dari '{self._display_name(current)}' "
-                                f"ke '{self._display_name(nxt)}' ({edge.relation})."
-                            ),
-                        }
-                    )
-                    _visit(nxt)
-                else:
-                    steps.append(
-                        {
-                            "action": "skip",
-                            "current": current,
-                            "active_edge": [current, nxt, edge.relation],
-                            "frontier": list(call_stack),
-                            "visited": sorted(visited),
-                            "order": list(order),
-                            "message": (
-                                f"Lewati '{self._display_name(nxt)}' karena sudah dikunjungi "
-                                f"(mencegah loop)."
-                            ),
-                        }
-                    )
-
-            popped = call_stack.pop()
-            if not (target_id is not None and found) and call_stack:
-                steps.append(
-                    {
-                        "action": "backtrack",
-                        "current": call_stack[-1],
-                        "active_edge": None,
-                        "frontier": list(call_stack),
-                        "visited": sorted(visited),
-                        "order": list(order),
-                        "message": (
-                            f"Cabang '{self._display_name(popped)}' selesai; "
-                            f"mundur (backtrack) ke '{self._display_name(call_stack[-1])}'."
-                        ),
-                    }
-                )
-
-        _visit(start_id)
-
-        path = (
-            self._reconstruct_path(parent, target_id)
-            if target_id is not None and found
-            else []
-        )
-        total_weight = (
-            self._calculate_path_weight(path, relation) if path else None
-        )
-
-        if target_id is not None and not found:
-            steps.append(
-                {
-                    "action": "not_found",
-                    "current": None,
-                    "active_edge": None,
-                    "frontier": [],
-                    "visited": sorted(visited),
-                    "order": list(order),
-                    "message": (
-                        f"Seluruh cabang habis: tidak ada jalur dari "
-                        f"'{self._display_name(start_id)}' ke '{self._display_name(target_id)}'."
-                    ),
-                }
-            )
-
-        return {
-            "algorithm": "DFS",
-            "start": start_id,
-            "target": target_id,
-            "found": found,
-            "order": order,
-            "path": path,
-            "hops": max(0, len(path) - 1) if path else None,
-            "total_weight": total_weight,
-            "steps": steps,
-        }
 
     def dijkstra(
         self,
         start_id: str,
         target_id: str | None = None,
-        relation: str | None = None,
     ) -> dict[str, Any]:
         """
-        Algoritma Dijkstra:
-        Mencari jalur dengan total bobot (jarak/waktu/biaya) paling kecil
-        menggunakan Min-Priority Queue (heapq). Semua bobot harus >= 0.
+        Menjalankan Algoritma Dijkstra untuk mencari rute dengan total jarak
+        (bobot) paling kecil dari `start_id` ke `target_id` (atau ke semua titik).
+        Setiap langkah direkam agar mudah dipelajari dan disimulasikan.
         """
-        self._validate_endpoints(start_id, target_id)
+        if start_id not in self.nodes:
+            raise KeyError(f"Titik awal '{start_id}' tidak ditemukan.")
+        if target_id is not None and target_id not in self.nodes:
+            raise KeyError(f"Titik tujuan '{target_id}' tidak ditemukan.")
 
         for edge in self.all_edges():
-            if relation and edge.relation != relation:
-                continue
             if edge.weight < 0:
                 raise ValueError(
-                    f"Algoritma Dijkstra tidak mendukung bobot negatif "
-                    f"({edge.source} -> {edge.target}: {edge.weight})."
+                    f"Algoritma Dijkstra tidak mendukung jarak negatif "
+                    f"({self._display_name(edge.source)} -> {self._display_name(edge.target)}: {edge.weight})."
                 )
 
         distances: dict[str, float] = {nid: float("inf") for nid in self.nodes}
         distances[start_id] = 0.0
-        parent: dict[str, str | None] = {start_id: None}
+        previous: dict[str, str | None] = {nid: None for nid in self.nodes}
         settled: set[str] = set()
         order: list[str] = []
         pq: list[tuple[float, str]] = [(0.0, start_id)]
         steps: list[dict[str, Any]] = []
         found = target_id is None
 
-        def _format_distances() -> dict[str, float | None]:
+        def _snap_distances() -> dict[str, float | None]:
             return {
                 nid: (None if math.isinf(dist) else round(dist, 4))
                 for nid, dist in distances.items()
             }
 
-        def _format_pq() -> list[str]:
-            return [
-                f"{self._display_name(nid)} ({round(dist, 2)})"
-                for dist, nid in sorted(pq)
-                if nid not in settled and dist == distances[nid]
-            ]
+        def _snap_previous() -> dict[str, str | None]:
+            return dict(previous)
 
-        steps.append(
-            {
-                "action": "init",
-                "current": start_id,
-                "active_edge": None,
-                "frontier": _format_pq(),
-                "visited": [],
-                "order": [],
-                "distances": _format_distances(),
-                "message": (
-                    f"Inisialisasi Dijkstra: jarak '{self._display_name(start_id)}' = 0, "
-                    f"simpul lainnya = ∞."
-                ),
-            }
+        def _snap_candidates() -> list[dict[str, Any]]:
+            # Ambil hanya entri terbaru yang belum terkunci dan cocok dengan jarak terbaiknya
+            seen: set[str] = set()
+            items: list[dict[str, Any]] = []
+            for dist, nid in sorted(pq):
+                if nid in settled or nid in seen or dist != distances[nid]:
+                    continue
+                seen.add(nid)
+                items.append(
+                    {
+                        "id": nid,
+                        "name": self._display_name(nid),
+                        "distance": round(dist, 4),
+                    }
+                )
+            return items
+
+        def _record(
+            action: str,
+            action_label: str,
+            current: str | None,
+            updated_node: str | None,
+            active_edge: list[str] | None,
+            edge_outcome: str | None,
+            message: str,
+        ) -> None:
+            steps.append(
+                {
+                    "action": action,
+                    "action_label": action_label,
+                    "current": current,
+                    "updated_node": updated_node,
+                    "active_edge": active_edge,
+                    "edge_outcome": edge_outcome,
+                    "candidates": _snap_candidates(),
+                    "settled": sorted(settled),
+                    "order": list(order),
+                    "distances": _snap_distances(),
+                    "parents": _snap_previous(),
+                    "message": message,
+                }
+            )
+
+        _record(
+            action="init",
+            action_label="Mulai",
+            current=start_id,
+            updated_node=start_id,
+            active_edge=None,
+            edge_outcome=None,
+            message=(
+                f"Mulai dari '{self._display_name(start_id)}' dengan jarak awal "
+                f"{self._format_weight(0)}. Titik lainnya masih dianggap tak terhingga (∞)."
+            ),
         )
 
         while pq:
@@ -768,42 +379,36 @@ class GraphDatabase:
             settled.add(current)
             order.append(current)
 
-            steps.append(
-                {
-                    "action": "visit",
-                    "current": current,
-                    "active_edge": None,
-                    "frontier": _format_pq(),
-                    "visited": sorted(settled),
-                    "order": list(order),
-                    "distances": _format_distances(),
-                    "message": (
-                        f"Kunci simpul '{self._display_name(current)}' dengan total "
-                        f"bobot minimum {round(curr_dist, 2)}."
-                    ),
-                }
+            _record(
+                action="visit",
+                action_label="Kunci Terdekat",
+                current=current,
+                updated_node=current,
+                active_edge=None,
+                edge_outcome=None,
+                message=(
+                    f"Pilih '{self._display_name(current)}' karena punya jarak sementara "
+                    f"terkecil ({self._format_weight(curr_dist)}), lalu tandai selesai."
+                ),
             )
 
             if target_id is not None and current == target_id:
                 found = True
-                steps.append(
-                    {
-                        "action": "found",
-                        "current": current,
-                        "active_edge": None,
-                        "frontier": _format_pq(),
-                        "visited": sorted(settled),
-                        "order": list(order),
-                        "distances": _format_distances(),
-                        "message": (
-                            f"Tujuan '{self._display_name(target_id)}' tercapai dengan "
-                            f"total bobot optimal = {round(curr_dist, 2)}!"
-                        ),
-                    }
+                _record(
+                    action="found",
+                    action_label="Tujuan Tercapai",
+                    current=current,
+                    updated_node=current,
+                    active_edge=None,
+                    edge_outcome=None,
+                    message=(
+                        f"Titik tujuan '{self._display_name(target_id)}' selesai diperiksa! "
+                        f"Rute terpendek ditemukan dengan total {self._format_weight(curr_dist)}."
+                    ),
                 )
                 break
 
-            for edge in self.get_neighbors(current, relation):
+            for edge in self.get_neighbors(current):
                 nxt = edge.target
                 if nxt in settled:
                     continue
@@ -811,47 +416,45 @@ class GraphDatabase:
                 candidate_dist = curr_dist + edge.weight
                 if candidate_dist < distances[nxt]:
                     old_text = (
-                        "∞" if math.isinf(distances[nxt]) else str(round(distances[nxt], 2))
+                        "∞"
+                        if math.isinf(distances[nxt])
+                        else self._format_weight(distances[nxt])
                     )
                     distances[nxt] = candidate_dist
-                    parent[nxt] = current
+                    previous[nxt] = current
                     heapq.heappush(pq, (candidate_dist, nxt))
-                    steps.append(
-                        {
-                            "action": "relax",
-                            "current": current,
-                            "active_edge": [current, nxt, edge.relation],
-                            "frontier": _format_pq(),
-                            "visited": sorted(settled),
-                            "order": list(order),
-                            "distances": _format_distances(),
-                            "message": (
-                                f"Relaksasi '{self._display_name(nxt)}': "
-                                f"{round(curr_dist, 2)} + {round(edge.weight, 2)} = "
-                                f"{round(candidate_dist, 2)} < {old_text}, perbarui jarak!"
-                            ),
-                        }
+                    _record(
+                        action="relax",
+                        action_label="Perbarui Jarak",
+                        current=current,
+                        updated_node=nxt,
+                        active_edge=[current, nxt],
+                        edge_outcome="improved",
+                        message=(
+                            f"Cek jalur ke '{self._display_name(nxt)}': "
+                            f"{round(curr_dist, 2):g} + {round(edge.weight, 2):g} = "
+                            f"{self._format_weight(candidate_dist)}. Lebih dekat dari "
+                            f"{old_text}, jarak diperbarui!"
+                        ),
                     )
                 else:
-                    steps.append(
-                        {
-                            "action": "no_relax",
-                            "current": current,
-                            "active_edge": [current, nxt, edge.relation],
-                            "frontier": _format_pq(),
-                            "visited": sorted(settled),
-                            "order": list(order),
-                            "distances": _format_distances(),
-                            "message": (
-                                f"Cek '{self._display_name(nxt)}': "
-                                f"{round(candidate_dist, 2)} tidak lebih kecil dari "
-                                f"{round(distances[nxt], 2)}, abaikan."
-                            ),
-                        }
+                    _record(
+                        action="no_relax",
+                        action_label="Lewati",
+                        current=current,
+                        updated_node=nxt,
+                        active_edge=[current, nxt],
+                        edge_outcome="ignored",
+                        message=(
+                            f"Cek jalur ke '{self._display_name(nxt)}': "
+                            f"{round(curr_dist, 2):g} + {round(edge.weight, 2):g} = "
+                            f"{self._format_weight(candidate_dist)}. Tidak lebih dekat dari "
+                            f"{self._format_weight(distances[nxt])}, biarkan catatan lama."
+                        ),
                     )
 
         path = (
-            self._reconstruct_path(parent, target_id)
+            self._reconstruct_path(previous, target_id)
             if target_id is not None and found
             else []
         )
@@ -862,24 +465,22 @@ class GraphDatabase:
         )
 
         if target_id is not None and not found:
-            steps.append(
-                {
-                    "action": "not_found",
-                    "current": None,
-                    "active_edge": None,
-                    "frontier": [],
-                    "visited": sorted(settled),
-                    "order": list(order),
-                    "distances": _format_distances(),
-                    "message": (
-                        f"Tidak ada jalur dari '{self._display_name(start_id)}' "
-                        f"ke '{self._display_name(target_id)}'."
-                    ),
-                }
+            _record(
+                action="not_found",
+                action_label="Tidak Terjangkau",
+                current=None,
+                updated_node=None,
+                active_edge=None,
+                edge_outcome=None,
+                message=(
+                    f"Seluruh jalur sudah diperiksa, tetapi tidak ada jalan dari "
+                    f"'{self._display_name(start_id)}' menuju '{self._display_name(target_id)}'."
+                ),
             )
 
         return {
             "algorithm": "Dijkstra",
+            "unit": self.unit,
             "start": start_id,
             "target": target_id,
             "found": found,
@@ -887,24 +488,28 @@ class GraphDatabase:
             "path": path,
             "hops": max(0, len(path) - 1) if path else None,
             "total_weight": total_weight,
-            "distances": _format_distances(),
+            "distances": _snap_distances(),
             "steps": steps,
         }
 
     # ------------------------------------------------------------------
-    # Serialisasi JSON (Simpan & Muat Database)
+    # Simpan & Muat JSON
     # ------------------------------------------------------------------
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
+            "unit": self.unit,
             "nodes": [node.to_dict() for node in self.nodes.values()],
             "edges": [edge.to_dict() for edge in self.all_edges()],
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> GraphDatabase:
-        db = cls(name=str(data.get("name", "Mini Graph DB")))
+        db = cls(
+            name=str(data.get("name", "Peta Graf")),
+            unit=str(data.get("unit", "")),
+        )
         for raw_node in data.get("nodes", []):
             node = Node.from_dict(raw_node)
             db.nodes[node.id] = node
