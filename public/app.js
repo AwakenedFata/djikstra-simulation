@@ -255,10 +255,10 @@ function getSimulationVisualState() {
     current: step.current,
     updatedNode: step.updated_node,
     activeEdge: step.active_edge,
-    frontierIds: new Set((step.frontier || []).map((f) => f.id)),
-    visitedIds: new Set(step.visited || []),
+    frontierIds: new Set((step.candidates || step.frontier || []).map((f) => f.id)),
+    visitedIds: new Set(step.settled || step.visited || []),
     distances: step.distances || {},
-    previous: step.previous || {},
+    previous: step.parents || step.previous || {},
     pathSet,
     pathPairs,
   };
@@ -530,10 +530,11 @@ function updatePlaybackUI() {
 
   // Kandidat terdekat berikutnya
   const chipsEl = document.getElementById("frontierChips");
-  if (!step.frontier || step.frontier.length === 0) {
+  const candidates = step.candidates || step.frontier || [];
+  if (candidates.length === 0) {
     chipsEl.innerHTML = '<span class="muted-text">Tidak ada kandidat tersisa.</span>';
   } else {
-    chipsEl.innerHTML = step.frontier
+    chipsEl.innerHTML = candidates
       .map((item, idx) => {
         const cls = idx === 0 ? "state-chip is-next" : "state-chip";
         const tag = idx === 0 ? " · terdekat" : "";
@@ -543,8 +544,8 @@ function updatePlaybackUI() {
   }
 
   // Tabel Catatan Jarak (Titik | Jarak | Lewat | Status)
-  const settledSet = new Set(step.visited || []);
-  const prevMap = step.previous || {};
+  const settledSet = new Set(step.settled || step.visited || []);
+  const prevMap = step.parents || step.previous || {};
   const tbody = document.querySelector("#dijkstraTable tbody");
 
   tbody.innerHTML = appState.graph.nodes

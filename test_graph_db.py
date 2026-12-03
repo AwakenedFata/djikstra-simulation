@@ -36,12 +36,12 @@ class TestDijkstraSimulation(unittest.TestCase):
         self.assertIn("D", updated_nodes)
         self.assertIn("E", updated_nodes)
 
-        # Pastikan catatan 'previous' pada langkah terakhir membentuk jalur optimal
+        # Pastikan catatan 'parents' pada langkah terakhir membentuk jalur optimal
         last_step = res["steps"][-1]
-        self.assertEqual(last_step["previous"]["E"], "D")
-        self.assertEqual(last_step["previous"]["D"], "B")
-        self.assertEqual(last_step["previous"]["B"], "C")
-        self.assertEqual(last_step["previous"]["C"], "A")
+        self.assertEqual(last_step["parents"]["E"], "D")
+        self.assertEqual(last_step["parents"]["D"], "B")
+        self.assertEqual(last_step["parents"]["B"], "C")
+        self.assertEqual(last_step["parents"]["C"], "A")
 
     def test_city_map_prefers_shorter_weight_over_fewer_edges(self) -> None:
         # Gambir -> Manggarai (6) -> Depok (8) -> Kampus UI (5) = 19 km
