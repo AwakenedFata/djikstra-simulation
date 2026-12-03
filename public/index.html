@@ -66,7 +66,7 @@
         </div>
 
         <div class="canvas-viewport">
-          <svg id="graphSvg" class="graph-svg" viewBox="0 0 900 500" preserveAspectRatio="xMidYMid meet">
+          <svg id="graphSvg" class="graph-svg" viewBox="35 25 840 465" preserveAspectRatio="xMidYMid meet">
             <defs>
               <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
                 <circle cx="2" cy="2" r="1.2" class="grid-dot" />
@@ -103,10 +103,10 @@
           </div>
           <div class="playback-controls">
             <button class="pb-btn" id="btnStepReset" title="Kembali ke langkah awal" disabled>|◀</button>
-            <button class="pb-btn" id="btnStepPrev" title="Langkah sebelumnya" disabled>◀ Mundur</button>
+            <button class="pb-btn" id="btnStepPrev" title="Langkah sebelumnya" disabled>◀<span class="hide-xs"> Mundur</span></button>
             <button class="pb-btn pb-primary" id="btnPlayPause" title="Putar atau jeda simulasi" disabled>▶ Putar</button>
-            <button class="pb-btn" id="btnStepNext" title="Langkah berikutnya" disabled>Lanjut ▶</button>
-            <button class="pb-btn" id="btnStepEnd" title="Langsung lihat hasil akhir" disabled>Hasil ▶|</button>
+            <button class="pb-btn" id="btnStepNext" title="Langkah berikutnya" disabled><span class="hide-xs">Lanjut </span>▶</button>
+            <button class="pb-btn" id="btnStepEnd" title="Langsung lihat hasil akhir" disabled><span class="hide-xs">Hasil </span>▶|</button>
             <label class="speed-control">
               <span>Kecepatan</span>
               <select id="speedSelect">

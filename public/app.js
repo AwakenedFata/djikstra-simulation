@@ -10,7 +10,7 @@ const appState = {
   stepIndex: -1,
   playing: false,
   playTimer: null,
-  viewBox: { x: 0, y: 0, w: 900, h: 500 },
+  viewBox: { x: 35, y: 25, w: 840, h: 465 },
   dragNode: null,
   panState: null,
 };
@@ -645,6 +645,12 @@ async function runSimulation({ autoPlay = true, jumpToEnd = false } = {}) {
     appState.stepIndex = jumpToEnd ? sim.steps.length - 1 : 0;
     renderAlgorithmSummary(sim);
     updatePlaybackUI();
+    if (window.innerWidth <= 1080) {
+      document.querySelector(".canvas-stage")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
     if (autoPlay && !jumpToEnd && sim.steps.length > 1) {
       startPlayback();
     }
@@ -1022,7 +1028,7 @@ function initEventListeners() {
   document.getElementById("btnZoomIn").addEventListener("click", () => zoomCanvas(0.86));
   document.getElementById("btnZoomOut").addEventListener("click", () => zoomCanvas(1.16));
   document.getElementById("btnFitView").addEventListener("click", () => {
-    appState.viewBox = { x: 0, y: 0, w: 900, h: 500 };
+    appState.viewBox = { x: 35, y: 25, w: 840, h: 465 };
     renderGraph();
   });
 }
