@@ -43,8 +43,8 @@ def print_header(title: str) -> None:
 
 
 def print_map_overview(db: GraphDatabase) -> None:
-    print_header(f"PETA JALUR: {db.name}")
-    print(f"Jumlah Titik: {len(db.nodes)} | Jumlah Jalur Berarah: {len(db.all_edges())}\n")
+    print_header(db.name.upper())
+    print(f"Titik: {len(db.nodes)} | Jalur berarah: {len(db.all_edges())}\n")
 
     print("[ Daftar Titik ]")
     for node in db.nodes.values():
@@ -80,13 +80,13 @@ def print_dijkstra_result(
         db.nodes[target].properties.get("nama", target) if target else "Semua Titik"
     )
 
-    print_header(f"HASIL DIJKSTRA: {start_name} -> {target_name}")
+    print_header(f"RUTE TERPENDEK: {start_name} -> {target_name}")
     if show_steps:
-        print("[ Proses Langkah demi Langkah ]")
+        print("[ Langkah Perhitungan ]")
         for idx, step in enumerate(result["steps"], start=1):
             print(f"  {idx:02d}. [{step['action_label']}] {step['message']}")
 
-    print("\n[ Ringkasan Hasil ]")
+    print("\n[ Hasil Akhir ]")
     if target:
         if result["found"]:
             print(f"  Rute Terpendek : {format_route(db, result['path'])}")
@@ -103,7 +103,7 @@ def print_dijkstra_result(
 
 
 def run_demo() -> None:
-    """Menjalankan simulasi contoh pada kedua peta untuk presentasi cepat."""
+    """Menjalankan simulasi contoh pada kedua peta"""
     db_basic = load_preset("dasar_5_titik")
     print_map_overview(db_basic)
     res_basic = db_basic.dijkstra("A", "E")
@@ -113,11 +113,7 @@ def run_demo() -> None:
     print_map_overview(db_city)
     res_city = db_city.dijkstra("gambir", "kampus_ui")
     print_dijkstra_result(db_city, res_city, show_steps=False)
-    print(
-        "\n  Catatan Pedagogis: Jalur 2 ruas lewat Terminal Senen memakan 32 km,\n"
-        "  sedangkan Algoritma Dijkstra menemukan jalur 3 ruas lewat Manggarai & Depok\n"
-        "  yang totalnya hanya 19 km."
-    )
+    print("\n  Pembanding: jalur lewat Terminal Senen = 32 km (2 ruas).")
 
 
 def interactive_menu() -> None:
@@ -125,81 +121,81 @@ def interactive_menu() -> None:
     db = load_preset(current_key)
 
     while True:
-        print_header(f"SIMULASI DIJKSTRA CLI | Peta: {PRESETS[current_key]['title']}")
-        print("1. Jalankan Demo Lengkap (Siap Presentasi)")
-        print("2. Lihat Daftar Titik & Jalur Saat Ini")
-        print("3. Cari Rute Terpendek (Dijkstra)")
-        print("4. Tambah Titik atau Jalur Baru")
-        print("5. Ganti Peta Contoh")
-        print("6. Simpan / Muat Peta (JSON)")
+        print_header(f"Algoritma Dijkstra - {PRESETS[current_key]['title']}")
+        print("1. Jalankan Contoh Otomatis")
+        print("2. Lihat Peta & Jalur")
+        print("3. Cari Rute Terpendek")
+        print("4. Tambah Titik / Jalur")
+        print("5. Pilih Peta")
+        print("6. Simpan / Muat File JSON")
         print("0. Keluar")
 
-        choice = input("\nPilih menu (0-6): ").strip()
+        choice = input("\nPilih (0-6): ").strip()
 
         try:
             if choice == "0":
-                print("Program selesai. Terima kasih!")
+                print("Selesai.")
                 break
             elif choice == "1":
                 run_demo()
             elif choice == "2":
                 print_map_overview(db)
             elif choice == "3":
-                print("\nKode Titik tersedia:", ", ".join(db.nodes.keys()))
-                start = input("Titik Awal   : ").strip()
-                target = input("Titik Tujuan (kosongkan untuk cek semua titik): ").strip() or None
+                print("\nKode titik:", ", ".join(db.nodes.keys()))
+                start = input("Titik awal   : ").strip()
+                target = input("Titik tujuan (kosong = semua): ").strip() or None
                 res = db.dijkstra(start, target)
                 print_dijkstra_result(db, res, show_steps=True)
             elif choice == "4":
-                sub = input("Tambah [1] Titik atau [2] Jalur? ").strip()
+                sub = input("Tambah [1] Titik atau [2] Jalur: ").strip()
                 if sub == "1":
-                    kode = input("Kode singkat (mis. bekasi): ").strip()
+                    kode = input("Kode titik (mis. bekasi): ").strip()
                     nama = input("Nama titik (mis. Stasiun Bekasi): ").strip()
                     db.add_node(kode, "Titik", {"nama": nama or kode}, x=420, y=240)
-                    print(f"Titik '{nama or kode}' berhasil ditambahkan.")
+                    print(f"Titik '{nama or kode}' ditambahkan.")
                 elif sub == "2":
-                    src = input("Dari kode titik : ").strip()
-                    dst = input("Ke kode titik   : ").strip()
-                    w = float(input("Jarak / bobot   : ").strip() or "1")
-                    bidir = input("Jalur dua arah? (y/n): ").strip().lower() != "n"
+                    src = input("Dari kode : ").strip()
+                    dst = input("Ke kode   : ").strip()
+                    w = float(input("Jarak     : ").strip() or "1")
+                    bidir = input("Dua arah? (y/n): ").strip().lower() != "n"
                     db.add_edge(src, dst, "JALUR", weight=w, bidirectional=bidir)
-                    print("Jalur berhasil ditambahkan.")
+                    print("Jalur ditambahkan.")
             elif choice == "5":
-                print("\nPeta contoh tersedia:")
+                print("\nPeta tersedia:")
                 keys = list(PRESETS.keys())
                 for idx, k in enumerate(keys, start=1):
-                    print(f"  {idx}. {PRESETS[k]['title']} - {PRESETS[k]['description']}")
-                sel = int(input("Pilih nomor peta: ").strip()) - 1
+                    print(f"  {idx}. {PRESETS[k]['title']}")
+                sel = int(input("Pilih nomor: ").strip()) - 1
                 if 0 <= sel < len(keys):
                     current_key = keys[sel]
                     db = load_preset(current_key)
-                    print(f"Berhasil beralih ke '{PRESETS[current_key]['title']}'.")
+                    print(f"Peta aktif: {PRESETS[current_key]['title']}")
             elif choice == "6":
-                action = input("[1] Simpan ke JSON atau [2] Muat dari JSON? ").strip()
+                action = input("[1] Simpan atau [2] Muat JSON: ").strip()
                 file_path = Path(
                     input("Nama file (default: peta_dijkstra.json): ").strip()
                     or "peta_dijkstra.json"
                 )
                 if action == "1":
                     db.save_to_file(file_path)
-                    print(f"Peta tersimpan di '{file_path}'.")
+                    print(f"Tersimpan di '{file_path}'.")
                 elif action == "2":
                     db = GraphDatabase.load_from_file(file_path)
-                    print(f"Peta dimuat dari '{file_path}'.")
+                    print(f"Dimuat dari '{file_path}'.")
             else:
                 print("Pilihan tidak valid.")
         except Exception as exc:
-            print(f"\n[Peringatan] {exc}")
+            print(f"\n[Error] {exc}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Simulasi Algoritma Dijkstra - Pencarian Jalur Terpendek"
+        description="Simulasi Algoritma Dijkstra"
     )
     parser.add_argument(
         "--demo",
         action="store_true",
-        help="Langsung jalankan simulasi demo lengkap.",
+        help="Jalankan contoh langsung tanpa menu.",
     )
     args = parser.parse_args()
 

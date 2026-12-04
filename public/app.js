@@ -475,7 +475,7 @@ function attachCanvasElementListeners() {
       renderGraph();
       const activeTab = document.querySelector(".tab-btn.active")?.dataset.tab;
       if (activeTab !== "edit") {
-        showToast("Jalur dipilih. Buka tab 'Ubah Peta' untuk edit jarak atau hapus.");
+        showToast("Jalur dipilih. Edit di tab 'Ubah Peta'.");
       }
     });
   });
@@ -718,14 +718,14 @@ function renderSelectionInspector() {
       appState.simulation = null;
       appState.stepIndex = -1;
       updatePlaybackUI();
-      showToast(`'${nodeDisplayName(node.id)}' dipilih sebagai Titik Awal.`);
+      showToast(`Titik asal: ${nodeDisplayName(node.id)}`);
     };
     document.getElementById("btnSetAsTarget").onclick = () => {
       document.getElementById("simTarget").value = node.id;
       appState.simulation = null;
       appState.stepIndex = -1;
       updatePlaybackUI();
-      showToast(`'${nodeDisplayName(node.id)}' dipilih sebagai Titik Tujuan.`);
+      showToast(`Titik tujuan: ${nodeDisplayName(node.id)}`);
     };
     document.getElementById("btnDeleteSelectedNode").onclick = async () => {
       try {
@@ -735,7 +735,7 @@ function renderSelectionInspector() {
         appState.stepIndex = -1;
         syncPresetState(snap);
         updatePlaybackUI();
-        showToast(`Titik '${nodeDisplayName(node.id)}' berhasil dihapus.`);
+        showToast(`Titik '${nodeDisplayName(node.id)}' dihapus.`);
       } catch (err) {
         showToast(err.message);
       }
@@ -779,7 +779,7 @@ function renderSelectionInspector() {
         appState.stepIndex = -1;
         syncPresetState(snap);
         updatePlaybackUI();
-        showToast("Jarak jalur diperbarui. Jalankan simulasi untuk melihat rute terbaru.");
+        showToast("Jarak diperbarui.");
       } catch (err) {
         showToast(err.message);
       }
@@ -798,7 +798,7 @@ function renderSelectionInspector() {
         appState.stepIndex = -1;
         syncPresetState(snap);
         updatePlaybackUI();
-        showToast("Jalur berhasil dihapus.");
+        showToast("Jalur dihapus.");
       } catch (err) {
         showToast(err.message);
       }
@@ -831,7 +831,7 @@ function initEventListeners() {
       });
       syncPresetState(snap, true);
       updatePlaybackUI();
-      showToast(`Beralih ke '${snap.presets[snap.preset_key].title}'.`);
+      showToast(`Peta: ${snap.presets[snap.preset_key].title}`);
     });
   });
 
@@ -845,7 +845,7 @@ function initEventListeners() {
     });
     syncPresetState(snap, true);
     updatePlaybackUI();
-    showToast("Peta dikembalikan ke posisi awal.");
+    showToast("Peta direset.");
   });
 
   document.getElementById("btnTheme").addEventListener("click", () => {
@@ -931,7 +931,7 @@ function initEventListeners() {
       appState.stepIndex = -1;
       syncPresetState(snap);
       updatePlaybackUI();
-      showToast("Titik baru ditambahkan ke peta.");
+      showToast("Titik ditambahkan.");
     } catch (err) {
       showToast(err.message);
     }
@@ -950,7 +950,7 @@ function initEventListeners() {
       appState.stepIndex = -1;
       syncPresetState(snap);
       updatePlaybackUI();
-      showToast("Jalur baru berhasil ditambahkan.");
+      showToast("Jalur ditambahkan.");
     } catch (err) {
       showToast(err.message);
     }
@@ -1051,7 +1051,7 @@ async function bootstrap() {
     syncPresetState(snap, true);
     updatePlaybackUI();
   } catch (err) {
-    showToast("Gagal memuat data peta awal.");
+    showToast("Gagal memuat data.");
   }
 }
 

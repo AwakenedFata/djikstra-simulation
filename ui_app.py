@@ -102,12 +102,12 @@ def create_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPSer
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PyGraphDB Studio - Web UI Interaktif")
+    parser = argparse.ArgumentParser(description="Simulasi Algoritma Dijkstra (Web UI)")
     parser.add_argument("--port", type=int, default=8765, help="Port server lokal")
     parser.add_argument(
         "--no-open",
         action="store_true",
-        help="Jangan buka browser otomatis saat server dimulai",
+        help="Jangan buka browser otomatis",
     )
     args = parser.parse_args()
 
@@ -115,8 +115,8 @@ def main() -> None:
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}"
 
-    print(f"PyGraphDB Studio berjalan di: {url}")
-    print("Tekan Ctrl+C untuk menghentikan server.")
+    print(f"Server berjalan di {url}")
+    print("Tekan Ctrl+C untuk berhenti.")
 
     if not args.no_open:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
@@ -124,7 +124,7 @@ def main() -> None:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nServer dihentikan.")
+        print("\nServer berhenti.")
     finally:
         server.server_close()
 

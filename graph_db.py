@@ -366,8 +366,8 @@ class GraphDatabase:
             active_edge=None,
             edge_outcome=None,
             message=(
-                f"Mulai dari '{self._display_name(start_id)}' dengan jarak awal "
-                f"{self._format_weight(0)}. Titik lainnya masih dianggap tak terhingga (∞)."
+                f"Mulai dari '{self._display_name(start_id)}' (jarak = {self._format_weight(0)}). "
+                f"Titik lain = ∞."
             ),
         )
 
@@ -387,8 +387,8 @@ class GraphDatabase:
                 active_edge=None,
                 edge_outcome=None,
                 message=(
-                    f"Pilih '{self._display_name(current)}' karena punya jarak sementara "
-                    f"terkecil ({self._format_weight(curr_dist)}), lalu tandai selesai."
+                    f"Pilih '{self._display_name(current)}' "
+                    f"(jarak terkecil = {self._format_weight(curr_dist)}), tandai selesai."
                 ),
             )
 
@@ -402,8 +402,8 @@ class GraphDatabase:
                     active_edge=None,
                     edge_outcome=None,
                     message=(
-                        f"Titik tujuan '{self._display_name(target_id)}' selesai diperiksa! "
-                        f"Rute terpendek ditemukan dengan total {self._format_weight(curr_dist)}."
+                        f"Sampai di '{self._display_name(target_id)}'. "
+                        f"Total jarak terpendek = {self._format_weight(curr_dist)}."
                     ),
                 )
                 break
@@ -431,10 +431,9 @@ class GraphDatabase:
                         active_edge=[current, nxt],
                         edge_outcome="improved",
                         message=(
-                            f"Cek jalur ke '{self._display_name(nxt)}': "
+                            f"Cek '{self._display_name(nxt)}': "
                             f"{round(curr_dist, 2):g} + {round(edge.weight, 2):g} = "
-                            f"{self._format_weight(candidate_dist)}. Lebih dekat dari "
-                            f"{old_text}, jarak diperbarui!"
+                            f"{self._format_weight(candidate_dist)} (lebih dekat dari {old_text}), perbarui."
                         ),
                     )
                 else:
@@ -446,10 +445,10 @@ class GraphDatabase:
                         active_edge=[current, nxt],
                         edge_outcome="ignored",
                         message=(
-                            f"Cek jalur ke '{self._display_name(nxt)}': "
+                            f"Cek '{self._display_name(nxt)}': "
                             f"{round(curr_dist, 2):g} + {round(edge.weight, 2):g} = "
-                            f"{self._format_weight(candidate_dist)}. Tidak lebih dekat dari "
-                            f"{self._format_weight(distances[nxt])}, biarkan catatan lama."
+                            f"{self._format_weight(candidate_dist)} (tidak lebih dekat dari "
+                            f"{self._format_weight(distances[nxt])}), tetap."
                         ),
                     )
 
@@ -473,8 +472,8 @@ class GraphDatabase:
                 active_edge=None,
                 edge_outcome=None,
                 message=(
-                    f"Seluruh jalur sudah diperiksa, tetapi tidak ada jalan dari "
-                    f"'{self._display_name(start_id)}' menuju '{self._display_name(target_id)}'."
+                    f"Tidak ada rute dari '{self._display_name(start_id)}' "
+                    f"ke '{self._display_name(target_id)}'."
                 ),
             )
 
